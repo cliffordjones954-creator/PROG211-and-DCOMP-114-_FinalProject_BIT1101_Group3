@@ -1,0 +1,48 @@
+Output format is aligned.
+ n  |  category   |                         test                          | outcome 
+----+-------------+-------------------------------------------------------+---------
+  1 | Data        | 8 sample patients loaded                              | PASS
+  2 | Data        | 8 sample appointments loaded                          | PASS
+  3 | Data        | 7 doctors in 6 departments                            | PASS
+  4 | Data        | Passwords are hashed (no plain text)                  | PASS
+  5 | Keys        | Next patient ID is generated as P####                 | PASS
+  6 | Keys        | Appointment ID is generated as A###                   | PASS
+  7 | Constraints | Age above 120 rejected                                | PASS
+  8 | Constraints | Invalid gender rejected                               | PASS
+  9 | Constraints | Invalid phone rejected                                | PASS
+ 10 | Constraints | Invalid e-mail rejected                               | PASS
+ 11 | Constraints | Unknown blood group rejected (FK)                     | PASS
+ 12 | Constraints | Appointment for unknown patient rejected (FK)         | PASS
+ 13 | Constraints | Invalid status rejected                               | PASS
+ 14 | Rules       | Doctor double-booking blocked (unique index)          | PASS
+ 15 | Rules       | Patient double-booking blocked (unique index)         | PASS
+ 16 | Rules       | fn_book_appointment reports doctor clash              | PASS
+ 17 | Rules       | fn_book_appointment rejects invalid time slot         | PASS
+ 18 | Rules       | Cancelled slot can be re-booked                       | PASS
+ 19 | Procedures  | sp_complete_appointment sets Completed                | PASS
+ 20 | Procedures  | Completed appointment cannot be completed twice       | PASS
+ 21 | Triggers    | Trigger blocks cancelling a completed appointment     | PASS
+ 22 | Triggers    | Trigger freezes a cancelled appointment               | PASS
+ 23 | Procedures  | sp_cancel_appointment rejects unknown ID              | PASS
+ 24 | Procedures  | sp_cancel_appointment sets Cancelled                  | PASS
+ 25 | Triggers    | Normalise trigger cleans name/e-mail/condition        | PASS
+ 26 | Triggers    | Audit trigger logged the insert                       | PASS
+ 27 | Triggers    | Audit trigger logged the delete                       | PASS
+ 28 | Functions   | fn_authenticate accepts correct password              | PASS
+ 29 | Functions   | fn_authenticate is case-insensitive on username       | PASS
+ 30 | Functions   | fn_authenticate rejects wrong password                | PASS
+ 31 | Functions   | fn_slot_availability marks booked slot                | PASS
+ 32 | Functions   | fn_slot_availability returns 14 slots                 | PASS
+ 33 | Functions   | fn_active_appointments counts correctly               | PASS
+ 34 | Views       | v_appointment_records joins department                | PASS
+ 35 | Views       | v_appointment_summary totals add up                   | PASS
+ 36 | Keys        | Deleting a patient cascades to appointments           | PASS
+ 37 | Keys        | Doctor with appointments cannot be deleted (RESTRICT) | PASS
+(37 rows)
+
+ passed | failed | total 
+--------+--------+-------
+     37 |      0 |    37
+(1 row)
+
+ROLLBACK

@@ -1,0 +1,47 @@
+--- Demo 1: COMMIT  (register a patient + book them in ONE unit of work) ---
+BEGIN
+INSERT 0 1
+ fn_book_appointment 
+---------------------
+ A015
+(1 row)
+
+COMMIT
+ patient_id |    full_name     
+------------+------------------
+ P9001      | Transaction Demo
+(1 row)
+
+ appointment_id | patient_id | appt_date  
+----------------+------------+------------
+ A015           | P9001      | 2026-12-10
+(1 row)
+
+--- Demo 2: ROLLBACK (second step breaks a rule, so the whole unit is undone) ---
+BEGIN
+INSERT 0 1
+psql:09_transactions.sql:27: ERROR:  Dr. Bah already has an appointment at 09:00 AM on 2026-12-10.
+CONTEXT:  PL/pgSQL function fn_book_appointment(character varying,integer,integer,date,time without time zone,character varying) line 24 at RAISE
+ROLLBACK
+ should_be_zero 
+----------------
+              0
+(1 row)
+
+--- Demo 3: SAVEPOINT (undo only part of a transaction) ---
+BEGIN
+UPDATE 1
+SAVEPOINT
+UPDATE 1
+ROLLBACK
+COMMIT
+ age | medical_condition 
+-----+-------------------
+  40 | Checked
+(1 row)
+
+--- Clean-up ---
+BEGIN
+DELETE 1
+COMMIT
+DELETE 5

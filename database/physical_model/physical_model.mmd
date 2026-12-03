@@ -1,0 +1,47 @@
+erDiagram
+    PATIENTS ||--o{ APPOINTMENTS : books
+    DOCTORS ||--o{ APPOINTMENTS : attends
+    PATIENTS ||--o{ MEDICAL_RECORDS : has
+    DOCTORS ||--o{ MEDICAL_RECORDS : creates
+    PATIENTS ||--o{ PATIENT_AUDIT : generates
+
+    PATIENTS {
+        int patient_id PK
+        varchar full_name
+        varchar phone
+        varchar email
+        date date_of_birth
+        varchar gender
+        text address
+    }
+    DOCTORS {
+        int doctor_id PK
+        varchar full_name
+        varchar specialization
+        varchar staff_number UK
+        boolean active
+    }
+    APPOINTMENTS {
+        int appointment_id PK
+        int patient_id FK
+        int doctor_id FK
+        timestamp appointment_date
+        varchar reason
+        varchar status
+    }
+    MEDICAL_RECORDS {
+        int record_id PK
+        int patient_id FK
+        int doctor_id FK
+        date visit_date
+        text symptoms
+        varchar diagnosis
+        text treatment
+    }
+    PATIENT_AUDIT {
+        int audit_id PK
+        int patient_id
+        varchar action_type
+        timestamp action_time
+        text changed_by
+    }

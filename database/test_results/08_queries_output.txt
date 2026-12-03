@@ -1,0 +1,86 @@
+ patient_id 
+------------
+ P1015
+(1 row)
+
+INSERT 0 1
+ patient_id |     full_name      | age | gender |   phone    |          email           |         address          | blood_group | medical_condition | registered_date 
+------------+--------------------+-----+--------+------------+--------------------------+--------------------------+-------------+-------------------+-----------------
+ P1001      | John K. Koroma     |  28 | Male   | 076-123456 | johnkoroma@email.com     | 12 King Street, Freetown | O+          | None              | 2026-11-02
+ P1002      | Mariama Bangura    |  34 | Female | 077-234567 | mariama.bang@gmail.com   | 45 Wilkinson Road        | A+          | Hypertension      | 2026-11-03
+ P1003      | Alhaji Kamara      |  45 | Male   | 078-345678 | alhaji.kamara@gmail.com  | 7 Sanders Street         | B+          | Diabetes          | 2026-11-04
+ P1004      | Fatima Sesay       |  22 | Female | 079-456789 | fatima.sesay@gmail.com   | 22 Pademba Road          | AB+         | None              | 2026-11-05
+ P1005      | Mohamed Jalloh     |  37 | Male   | 076-567890 | mohamed.jalloh@gmail.com | 3 Circular Road          | O-          | Asthma            | 2026-11-06
+ P1006      | Isatu Conteh       |  52 | Female | 077-678901 | isatu.conteh@gmail.com   | 18 Siaka Stevens Street  | A-          | Arthritis         | 2026-11-09
+ P1007      | Abdul Rahman Turay |   9 | Male   | 078-789012 | turay.family@email.com   | 5 Tower Hill             | B-          | None              | 2026-11-10
+ P1008      | Hawa Mansaray      |  41 | Female | 079-890123 | hawa.mansaray@gmail.com  | 31 Fourah Bay Road       | O+          | Hypertension      | 2026-11-11
+ P1015      | Demo Patient       |  30 | Female | 076-000111 | demo@email.com           | 1 Demo Road              | A+          | None              | 2026-11-26
+(9 rows)
+
+ patient_id |    full_name    | age | gender |   phone    | blood_group | registered_date 
+------------+-----------------+-----+--------+------------+-------------+-----------------
+ P1002      | Mariama Bangura |  34 | Female | 077-234567 | A+          | 2026-11-03
+(1 row)
+
+ appointment_id | patient_id |  patient_name  |      doctor      | appt_date  | appt_time_label | status 
+----------------+------------+----------------+------------------+------------+-----------------+--------
+ A001           | P1001      | John K. Koroma | Dr. Sarah Jallow | 2026-11-27 | 10:30 AM        | Booked
+ A006           | P1006      | Isatu Conteh   | Dr. Sarah Jallow | 2026-11-30 | 09:30 AM        | Booked
+(2 rows)
+
+ total | booked | completed | cancelled 
+-------+--------+-----------+-----------
+     8 |      5 |         2 |         1
+(1 row)
+
+UPDATE 1
+DELETE 1
+  department_name  | appointments 
+-------------------+--------------
+ General Medicine  |            3
+ Cardiology        |            1
+ Internal Medicine |            1
+ Pediatrics        |            1
+ Pulmonology       |            1
+ Endocrinology     |            0
+(6 rows)
+
+ patient_id |   full_name   
+------------+---------------
+ P1003      | Alhaji Kamara
+(1 row)
+
+      doctor      | total_appointments 
+------------------+--------------------
+ Dr. Sarah Jallow |                  2
+(1 row)
+
+ slot_label 
+------------
+ 08:00 AM
+ 08:30 AM
+ 09:00 AM
+ 09:30 AM
+ 10:00 AM
+ 10:30 AM
+ 11:00 AM
+ 11:30 AM
+ 12:00 PM
+ 01:00 PM
+ 03:00 PM
+ 04:00 PM
+ 04:30 PM
+(13 rows)
+
+ cancellation_pct 
+------------------
+             12.5
+(1 row)
+
+         changed_at         | table_name | action | record_id |         details         
+----------------------------+------------+--------+-----------+-------------------------
+ 2026-11-26 19:30:12.822684 | patients   | DELETE | P1015     | Deleted Demo Patient
+ 2026-11-26 19:30:12.821827 | patients   | UPDATE | P1015     | Updated Demo Patient
+ 2026-11-26 19:30:12.812972 | patients   | INSERT | P1015     | Registered Demo Patient
+(3 rows)
+

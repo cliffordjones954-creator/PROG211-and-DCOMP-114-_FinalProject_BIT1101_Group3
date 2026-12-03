@@ -1,326 +1,205 @@
 """
-AuraClinic Login Page — Python tkinter
-After successful login → opens the Register Patient Dashboard.
-Only needs: pip install Pillow
-Left panel loads from 'Login page1.png' placed in the same folder.
+AuraClinic Login Page - PyQt6
+Credentials are checked inside PostgreSQL (fn_authenticate, bcrypt hashes).
+After a successful login the main window (register_patient.py) opens.
+
+Run:  python login_page.py
+Left panel image: 'Login page1.png' (same folder).
 """
-
-import tkinter as tk
-from tkinter import messagebox
 import os
+import sys
 
-try:
-    from PIL import Image, ImageTk
-    HAS_PIL = True
-except Exception as e:
-    HAS_PIL = False
-    print(f"[WARN] Pillow not available: {e}")
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap, QFont
+from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
+                             QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
-# Import the dashboard (must be in the same folder)
-try:
-    from register_patient import RegisterPatientApp
-    HAS_DASHBOARD = True
-except Exception as ex:
-    HAS_DASHBOARD = False
-    print(f"[WARN] Could not import register_patient: {ex}")
+from database import DatabaseError, get_db
+from theme import (APP_STYLESHEET, BTN_BLUE, BTN_HOVER, INPUT_BD, TEAL, TEXT_DARK, WHITE)
 
-# ── Palette ───────────────────────────────────────────────────────────────────
-TEAL      = "#1787AE"
-BTN_BLUE  = "#5BBFDE"
-BTN_HOVER = "#3aa8cc"
-WHITE     = "#FFFFFF"
-INPUT_BD  = "#D0DCE8"
-TEXT_DARK = "#1a2e44"
-LEFT_BG   = "#daeef6"
-
+LEFT_BG = "#daeef6"
 WIN_W, WIN_H = 1100, 700
-SPLIT        = 530
-PNG_W        = 1440
-CROP_AT      = 880
-
-PNG_NAMES = ["Login page1.png"]
-
-# ──  credentials (username → password) ────────────────────────────────────
-VALID_USERS = {
-    "admin":   "admin123",
-    "doctor":  "doc2025",
-    "nurse":   "nurse2025",
-    "group1":  "group1pass",}
+SPLIT_RATIO = 530 / 1100
+PNG_W, CROP_AT = 1440, 880          # crop the artwork exactly like the original
+PNG_NAME = "Login page1.png"
 
 
-# ── Load & crop left panel ────────────────────────────────────────────────────
-def load_panel(w, h):
-    if not HAS_PIL:
-        return None
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    for name in PNG_NAMES:
-        path = os.path.join(script_dir, name)
-        if os.path.exists(path):
-            try:
-                img      = Image.open(path).convert("RGBA")
-                crop_px  = int(img.width * CROP_AT / PNG_W)
-                img      = img.crop((0, 0, crop_px, img.height))
-                img      = img.resize((w, h), Image.LANCZOS)
-                print(f"[OK] Loaded panel from: {name}")
-                return ImageTk.PhotoImage(img)
-            except Exception as exc:
-                print(f"[WARN] Failed to load {name}: {exc}")
-    print("[WARN] No image found — showing plain background.")
-    return None
-
-
-# ── Password entry with show/hide ─────────────────────────────────────────────
-class PasswordEntry(tk.Frame):
-    def __init__(self, parent, **kw):
-        super().__init__(parent, bg=WHITE, **kw)
-        self._showing = False
-
-        self.entry = tk.Entry(
-            self, show="\u2022",
-            font=("Segoe UI", 11), bd=0, bg=WHITE,
-            fg=TEXT_DARK, highlightthickness=0
-        )
-        self.entry.pack(side="left", fill="both", expand=True, padx=(12, 0), ipady=7)
-
-        self._eye_btn = tk.Button(
-            self, text="👁", bg=WHITE, fg="#999",
-            font=("Segoe UI", 10), bd=0, cursor="hand2",
-            activebackground=WHITE, relief="flat",
-            command=self._toggle
-        )
-        self._eye_btn.pack(side="right", padx=6)
-
-    def _toggle(self):
-        self._showing = not self._showing
-        self.entry.config(show="" if self._showing else "\u2022")
-
-    def get(self):
-        return self.entry.get()
-
-
-# ── Main Login App ────────────────────────────────────────────────────────────
-class AuraClinicLogin(tk.Tk):
+class LeftPanel(QLabel):
+    """Illustration cropped from 'Login page1.png' and stretched to the panel."""
 
     def __init__(self):
         super().__init__()
-        self.title("AuraClinic — Login")
-        self.geometry(f"{WIN_W}x{WIN_H}")
-        self.resizable(True, True)
-        self.configure(bg=TEAL)
-        self._img       = None
-        self._last_size = (WIN_W, WIN_H)
+        self.setStyleSheet(f"background:{LEFT_BG};")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), PNG_NAME)
+        self._pix = None
+        if os.path.exists(path):
+            pix = QPixmap(path)
+            if not pix.isNull():
+                crop_px = int(pix.width() * CROP_AT / PNG_W)
+                self._pix = pix.copy(0, 0, crop_px, pix.height())
+        if self._pix is None:
+            self.setText("AuraClinic")
+            self.setStyleSheet(f"background:{LEFT_BG}; color:{TEAL}; font-size:32pt; font-weight:bold;")
+        self.setMinimumWidth(200)
 
-        self.bind("<Configure>", self._on_resize)
-        self._build_left()
-        self._build_right()
+    def resizeEvent(self, event):
+        if self._pix is not None:
+            self.setPixmap(self._pix.scaled(self.width(), self.height(),
+                                            Qt.AspectRatioMode.IgnoreAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation))
+        super().resizeEvent(event)
 
-    # ── Responsive resize ─────────────────────────────────────────────────────
-    def _on_resize(self, event):
-        w, h = self.winfo_width(), self.winfo_height()
-        if (w, h) == self._last_size:
-            return
-        self._last_size = (w, h)
-        split = max(200, int(w * (SPLIT / WIN_W)))
 
-        cv = pnl = None
-        for child in self.winfo_children():
-            if isinstance(child, tk.Canvas):
-                cv = child
-            elif isinstance(child, tk.Frame):
-                pnl = child
+class AuraClinicLogin(QWidget):
 
-        if cv:
-            cv.config(width=split, height=h)
-            img = load_panel(split, h)
-            if img:
-                self._img = img
-                cv.delete("all")
-                cv.create_image(0, 0, anchor="nw", image=img)
-            else:
-                cv.delete("all")
-                cv.create_text(split // 2, h // 2 - 30,
-                               text="AuraClinic", fill=TEAL,
-                               font=("Segoe UI", 32, "bold"), anchor="center")
-        if pnl:
-            pnl.place(x=split, y=0, width=max(w - split, 200), height=h)
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("AuraClinic — Login")
+        self.resize(WIN_W, WIN_H)
+        self.setMinimumSize(760, 560)
+        self.setStyleSheet(f"AuraClinicLogin {{ background:{TEAL}; }}")
+        self._dashboard = None
 
-    # ── Left illustration panel ───────────────────────────────────────────────
-    def _build_left(self):
-        cv = tk.Canvas(self, width=SPLIT, height=WIN_H,
-                       bg=LEFT_BG, highlightthickness=0)
-        cv.place(x=0, y=0)
-        img = load_panel(SPLIT, WIN_H)
-        if img:
-            self._img = img
-            cv.create_image(0, 0, anchor="nw", image=img)
-        else:
-            cv.create_text(SPLIT // 2, WIN_H // 2 - 30,
-                           text="AuraClinic",
-                           fill=TEAL, font=("Segoe UI", 32, "bold"), anchor="center")
-            cv.create_text(SPLIT // 2, WIN_H // 2 + 20,
-                           text="Place 'Login page1.png' here\nto show the illustration",
-                           fill="#888", font=("Segoe UI", 11),
-                           anchor="center", justify="center")
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(LeftPanel(), 530)
+        root.addWidget(self._build_right(), 570)
 
-    # ── Right login form ──────────────────────────────────────────────────────
-    def _build_right(self):
-        pnl = tk.Frame(self, bg=TEAL, width=WIN_W - SPLIT, height=WIN_H)
-        pnl.place(x=SPLIT, y=0)
-        pnl.pack_propagate(False)
+    # ── right-hand login form ────────────────────────────────────────────────
+    def _build_right(self) -> QWidget:
+        pnl = QWidget()
+        pnl.setStyleSheet(f"background:{TEAL};")
+        outer = QVBoxLayout(pnl)
+        outer.setContentsMargins(44, 0, 44, 0)
+        outer.addStretch(1)
 
-        # Vertical centring spacer
-        tk.Frame(pnl, bg=TEAL,
-                 height=max((WIN_H - 420) // 2, 30)).pack()
+        title = QLabel("Log In")
+        title.setStyleSheet(f"color:{WHITE}; font-size:28pt; font-weight:bold;")
+        title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        outer.addWidget(title)
+        outer.addSpacing(22)
 
-        tk.Label(pnl, text="Log In", bg=TEAL, fg=WHITE,
-                 font=("Segoe UI", 28, "bold")).pack(pady=(0, 22))
+        outer.addWidget(self._caption("Username*"))
+        outer.addSpacing(5)
+        self.u_entry = self._plain_edit("Enter Your Username")
+        outer.addWidget(self._boxed(self.u_entry))
+        outer.addSpacing(16)
 
-        form = tk.Frame(pnl, bg=TEAL)
-        form.pack(fill="x", padx=44)
+        outer.addWidget(self._caption("Password*"))
+        outer.addSpacing(5)
+        self.p_entry = self._plain_edit("Enter Your Password")
+        self.p_entry.setEchoMode(QLineEdit.EchoMode.Password)
+        eye = QPushButton("👁")
+        eye.setCursor(Qt.CursorShape.PointingHandCursor)
+        eye.setFlat(True)
+        eye.setStyleSheet("border:none; background:transparent; color:#999; font-size:10pt; padding:0 6px;")
+        eye.clicked.connect(self._toggle_password)
+        outer.addWidget(self._boxed(self.p_entry, eye))
+        outer.addSpacing(6)
 
-        # ── Username ──────────────────────────────────────────────────────────
-        tk.Label(form, text="Username*", bg=TEAL, fg=WHITE,
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        tk.Frame(form, bg=TEAL, height=5).pack()
+        forgot = QLabel("<a href='#' style='color:#c8eaf5;'>Forget Password?</a>")
+        forgot.setAlignment(Qt.AlignmentFlag.AlignRight)
+        forgot.setCursor(Qt.CursorShape.PointingHandCursor)
+        forgot.linkActivated.connect(lambda _: QMessageBox.information(
+            self, "Forget Password",
+            "Please contact your system administrator to reset your password."))
+        outer.addWidget(forgot)
+        outer.addSpacing(22)
 
-        u_box = tk.Frame(form, bg=WHITE,
-                         highlightbackground=INPUT_BD, highlightthickness=1)
-        u_box.pack(fill="x")
-        self.u_entry = tk.Entry(u_box, fg="#aaa", bg=WHITE,
-                                font=("Segoe UI", 11), bd=0,
-                                highlightthickness=0)
-        self.u_entry.insert(0, "Enter Your Username")
-        self.u_entry.pack(fill="x", padx=12, ipady=9)
+        self.btn = QPushButton("Login")
+        self.btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn.setStyleSheet(
+            f"QPushButton {{ background:{BTN_BLUE}; color:{WHITE}; border:none;"
+            f" font-size:12pt; font-weight:bold; padding:12px; }}"
+            f"QPushButton:hover {{ background:{BTN_HOVER}; }}")
+        self.btn.clicked.connect(self._login)
+        outer.addWidget(self.btn)
+        outer.addSpacing(20)
 
-        def u_in(e):
-            if self.u_entry.get() == "Enter Your Username":
-                self.u_entry.delete(0, "end")
-                self.u_entry.config(fg=TEXT_DARK)
+        reg = QLabel(f"<span style='color:{WHITE};'>Don't have an account?&nbsp;&nbsp;</span>"
+                     f"<a href='#' style='color:{WHITE}; font-weight:bold;'>Register Now</a>")
+        reg.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        reg.linkActivated.connect(lambda _: QMessageBox.information(
+            self, "Register", "Please contact your system administrator\nto create an account."))
+        outer.addWidget(reg)
+        outer.addStretch(1)
 
-        def u_out(e):
-            if not self.u_entry.get().strip():
-                self.u_entry.insert(0, "Enter Your Username")
-                self.u_entry.config(fg="#aaa")
+        self.u_entry.returnPressed.connect(self._login)
+        self.p_entry.returnPressed.connect(self._login)
+        return pnl
 
-        self.u_entry.bind("<FocusIn>",  u_in)
-        self.u_entry.bind("<FocusOut>", u_out)
+    @staticmethod
+    def _caption(text) -> QLabel:
+        l = QLabel(text)
+        l.setStyleSheet(f"color:{WHITE}; font-size:11pt; font-weight:bold;")
+        return l
 
-        tk.Frame(form, bg=TEAL, height=16).pack()
+    @staticmethod
+    def _plain_edit(placeholder) -> QLineEdit:
+        e = QLineEdit()
+        e.setPlaceholderText(placeholder)
+        e.setStyleSheet(f"QLineEdit {{ border:none; background:{WHITE}; color:{TEXT_DARK};"
+                        " font-size:11pt; padding:9px 12px; }")
+        return e
 
-        # ── Password ──────────────────────────────────────────────────────────
-        tk.Label(form, text="Password*", bg=TEAL, fg=WHITE,
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        tk.Frame(form, bg=TEAL, height=5).pack()
+    @staticmethod
+    def _boxed(*widgets) -> QFrame:
+        box = QFrame()
+        box.setObjectName("box")
+        box.setStyleSheet(f"QFrame#box {{ background:{WHITE}; border:1px solid {INPUT_BD}; }}")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        for i, w in enumerate(widgets):
+            lay.addWidget(w, 1 if i == 0 else 0)
+        return box
 
-        p_box = tk.Frame(form, bg=WHITE,
-                         highlightbackground=INPUT_BD, highlightthickness=1)
-        p_box.pack(fill="x")
-        self.pw = PasswordEntry(p_box)
-        self.pw.pack(fill="x")
-        self.pw.entry.config(show="", fg="#aaa")
-        self.pw.entry.insert(0, "Enter Your Password")
+    def _toggle_password(self):
+        hidden = self.p_entry.echoMode() == QLineEdit.EchoMode.Password
+        self.p_entry.setEchoMode(QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password)
 
-        def p_in(e):
-            if self.pw.entry.get() == "Enter Your Password":
-                self.pw.entry.delete(0, "end")
-                self.pw.entry.config(fg=TEXT_DARK, show="\u2022")
-
-        def p_out(e):
-            if not self.pw.entry.get().strip():
-                self.pw.entry.config(show="", fg="#aaa")
-                self.pw.entry.insert(0, "Enter Your Password")
-
-        self.pw.entry.bind("<FocusIn>",  p_in)
-        self.pw.entry.bind("<FocusOut>", p_out)
-
-        # Allow Enter key to submit
-        self.u_entry.bind("<Return>", lambda e: self._login())
-        self.pw.entry.bind("<Return>", lambda e: self._login())
-
-        tk.Frame(form, bg=TEAL, height=6).pack()
-
-        # Forgot password link
-        fp = tk.Label(form, text="Forget Password?",
-                      bg=TEAL, fg="#c8eaf5",
-                      font=("Segoe UI", 9, "underline"), cursor="hand2")
-        fp.pack(anchor="e")
-        fp.bind("<Button-1>", lambda e: messagebox.showinfo(
-            "Forget Password",
-            "A reset link will be sent to your registered email."))
-
-        tk.Frame(form, bg=TEAL, height=22).pack()
-
-        # Login button
-        self.btn = tk.Button(
-            form, text="Login", bg=BTN_BLUE, fg=WHITE,
-            font=("Segoe UI", 12, "bold"),
-            bd=0, relief="flat", cursor="hand2",
-            activebackground=BTN_HOVER,
-            command=self._login
-        )
-        self.btn.pack(fill="x", ipady=11)
-        self.btn.bind("<Enter>", lambda e: self.btn.config(bg=BTN_HOVER))
-        self.btn.bind("<Leave>", lambda e: self.btn.config(bg=BTN_BLUE))
-
-        tk.Frame(form, bg=TEAL, height=20).pack()
-
-        # Register row
-        row = tk.Frame(form, bg=TEAL)
-        row.pack()
-        tk.Label(row, text="Don't have an account?  ",
-                 bg=TEAL, fg=WHITE, font=("Segoe UI", 10)).pack(side="left")
-        reg = tk.Label(row, text="Register Now", bg=TEAL, fg=WHITE,
-                       font=("Segoe UI", 10, "bold", "underline"), cursor="hand2")
-        reg.pack(side="left")
-        reg.bind("<Button-1>", lambda e: messagebox.showinfo(
-            "Register", "Please contact your system administrator\nto create an account."))
-
-       
-    # ── Login logic ───────────────────────────────────────────────────────────
+    # ── login logic ───────────────────────────────────────────────────────────
     def _login(self):
-        u = self.u_entry.get().strip()
-        p = self.pw.get().strip()
-
-        if not u or u == "Enter Your Username":
-            messagebox.showwarning("Validation", "Please enter your username.")
+        user = self.u_entry.text().strip()
+        pwd = self.p_entry.text()
+        if not user:
+            QMessageBox.warning(self, "Validation", "Please enter your username.")
             return
-        if not p or p == "Enter Your Password":
-            messagebox.showwarning("Validation", "Please enter your password.")
+        if not pwd:
+            QMessageBox.warning(self, "Validation", "Please enter your password.")
             return
-
-        # Credential check
-        if VALID_USERS.get(u.lower()) == p:
-            self._open_dashboard(u)
+        try:
+            account = get_db().authenticate(user, pwd)
+        except DatabaseError as exc:
+            QMessageBox.critical(self, "Database Error", str(exc))
+            return
+        if account:
+            self._open_dashboard(account["username"])
         else:
-            messagebox.showerror(
-                "Login Failed",
-                "Incorrect username or password.\nPlease try again.")
-            # Clear password field on failure
-            self.pw.entry.config(show="", fg="#aaa")
-            self.pw.entry.delete(0, "end")
-            self.pw.entry.insert(0, "Enter Your Password")
+            QMessageBox.critical(self, "Login Failed",
+                                 "Incorrect username or password.\nPlease try again.")
+            self.p_entry.clear()
 
-    def _open_dashboard(self, username):
-        """Hide login window and launch the Register Patient dashboard."""
-        self.withdraw()          # hide login (don't destroy — keeps mainloop alive)
+    def _open_dashboard(self, username: str):
+        from register_patient import RegisterPatientApp   # imported here: avoids a circular import
+        self.u_entry.clear()
+        self.p_entry.clear()
+        self._dashboard = RegisterPatientApp(self, username=username.capitalize())
+        self._dashboard.show()
+        self.hide()
 
-        if HAS_DASHBOARD:
-            dash = RegisterPatientApp(self, username=username.capitalize())
-            # If dashboard is closed bring login back (or fully quit)
-            dash.protocol("WM_DELETE_WINDOW", lambda: self._dashboard_closed(dash))
-        else:
-            messagebox.showerror(
-                "Missing File",
-                "register_patient.py not found.\n"
-                "Place it in the same folder as login_page.py.")
-            self.deiconify()    # show login again
 
-    def _dashboard_closed(self, dash):
-        """Called when the dashboard window is closed."""
-        dash.destroy()
-        self.destroy()          # quit the whole application
+def main():
+    app = QApplication(sys.argv)
+    app.setStyleSheet(APP_STYLESHEET)
+    win = AuraClinicLogin()
+    win.show()
+    code = app.exec()
+    get_db().close()
+    sys.exit(code)
 
 
 if __name__ == "__main__":
-    app = AuraClinicLogin()
-    app.mainloop()
+    main()
