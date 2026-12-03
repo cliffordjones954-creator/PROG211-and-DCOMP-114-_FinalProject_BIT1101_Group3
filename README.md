@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # AuraClinic — Healthcare Management System
 
 A desktop-based healthcare management application built with **Python, PyQt6, and PostgreSQL**, designed to help small and medium-sized clinics digitize patient registration, appointment scheduling, and medical record management.
