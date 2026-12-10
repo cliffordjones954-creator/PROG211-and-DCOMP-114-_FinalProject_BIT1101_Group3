@@ -112,18 +112,23 @@ def scroll_page(page: QWidget) -> tuple[QVBoxLayout, QWidget]:
     return lay, inner
 
 
+# MAIN APP SHELL
 # ══════════════════════════════════════════════════════════════════════════════
-#  MAIN APP SHELL
-# ══════════════════════════════════════════════════════════════════════════════
+
+from roles import HIDDEN, PAGES, UsersPage
+
+
 class RegisterPatientApp(QMainWindow):
 
     NAV = (("register",     "Register Patient",    "Vector.png"),
            ("book",         "Book Appointment",    "Calender icon.png"),
            ("appointments", "Appointment Records", "appointment records icon.png"),
-           ("search",       "Search Patient",      "Search patient icon.png"))
+           ("search",       "Search Patient",      "Search patient icon.png"),
+           ("users",        "Users",               "user icon.png"))
 
-    def __init__(self, login_window=None, username="Admin"):
+    def __init__(self, login_window=None, username="", role="staff", doctor=None):
         super().__init__()
+        self.role, self.doctor = role, doctor
         self.login_window = login_window
         self.username = username
         self._active_key = None
@@ -143,7 +148,7 @@ class RegisterPatientApp(QMainWindow):
         v.addWidget(self._build_header())
         v.addWidget(self._build_body(), 1)
         v.addWidget(self._build_footer())
-        self._show_page("register")
+        self._show_page(PAGES[role][0])
 
     # ── header ────────────────────────────────────────────────────────────────
     def _build_header(self) -> QWidget:
@@ -198,6 +203,8 @@ class RegisterPatientApp(QMainWindow):
         sl.addSpacing(6)
 
         for key, text, icon_name in self.NAV:
+            if key not in PAGES[self.role]:
+                continue
             btn = QPushButton(f"  {text}")
             ico = load_icon(icon_name)
             if ico:
@@ -242,15 +249,21 @@ class RegisterPatientApp(QMainWindow):
                 f"QPushButton:hover {{ background:{'#3aa8cc' if active else BTN_BLUE}; color:{WHITE}; }}")
 
     def _show_page(self, key):
+        if key not in PAGES[self.role]:
+            return
         self._active_key = key
         self._style_nav()
         if self._page is not None:
             self._content_lay.removeWidget(self._page)
             self._page.deleteLater()
         pages = {"register": RegisterPatientPage, "book": BookAppointmentPage,
-                 "appointments": AppointmentRecordsPage, "search": SearchPatientPage}
+                 "appointments": AppointmentRecordsPage, "search": SearchPatientPage,
+                 "users": UsersPage}
         self._page = pages[key](self)
         self._content_lay.addWidget(self._page)
+        for b in self._page.findChildren(QPushButton):
+            if b.text().strip() in HIDDEN[self.role]:
+                b.hide()
 
     # ── footer ────────────────────────────────────────────────────────────────
     def _build_footer(self) -> QWidget:
@@ -801,6 +814,8 @@ class AppointmentRecordsPage(QWidget):
             doctors = ["All"] + sorted(d.name for d in self.db.doctors())
         except DatabaseError:
             doctors = ["All"]
+        if self.app.role == "doctor":          # only their own name
+            doctors = [self.app.doctor or "(no doctor linked)"]
         self.av_doc = combo(doctors, width=150)
         self.av_status = combo(("All",) + STATUSES, width=110)
         r2.addWidget(label("Appointment Date:")); r2.addWidget(self.av_from)
@@ -886,6 +901,10 @@ class AppointmentRecordsPage(QWidget):
         fill_table(self.table, [a.to_row() for a in results])
         self._count.setText(f"Showing {1 if results else 0} to {len(results)} of {len(results)} entries")
         summary = self.db.appointment_summary()
+        if self.app.role == "doctor":
+            mine = [a.status for a in self.db.load_appointments(doctor=self.av_doc.currentText())]
+            summary = {"total": len(mine), "booked": mine.count("Booked"),
+                       "completed": mine.count("Completed"), "cancelled": mine.count("Cancelled")}
         for key, lbl in self._summ.items():
             lbl.setText(str(summary[key]))
         if keep_id and keep_id in self._results:
@@ -925,6 +944,8 @@ class AppointmentRecordsPage(QWidget):
             QMessageBox.warning(self, "Edit", "Cannot edit a cancelled appointment.")
             return
         dlg = EditAppointmentDialog(self, self._sel, self.db)
+        if self.app.role == "staff" and self._sel.status != "Completed":
+            dlg.f_status.removeItem(dlg.f_status.findText("Completed"))
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self._do_search(keep_id=self._sel.record_id)
 
@@ -1021,8 +1042,5 @@ class EditAppointmentDialog(QDialog):
 
 # ── Stand-alone entry point (testing without login) ───────────────────────────
 if __name__ == "__main__":
-    qapp = QApplication(sys.argv)
-    qapp.setStyleSheet(APP_STYLESHEET)
-    win = RegisterPatientApp(None, username="Admin")
-    win.show()
-    sys.exit(qapp.exec())
+    from login_page import main      # no way in without logging in
+    main()

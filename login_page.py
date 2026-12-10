@@ -176,17 +176,18 @@ class AuraClinicLogin(QWidget):
             QMessageBox.critical(self, "Database Error", str(exc))
             return
         if account:
-            self._open_dashboard(account["username"])
+            self._open_dashboard(account)
         else:
             QMessageBox.critical(self, "Login Failed",
                                  "Incorrect username or password.\nPlease try again.")
             self.p_entry.clear()
 
-    def _open_dashboard(self, username: str):
+    def _open_dashboard(self, account: dict):
         from register_patient import RegisterPatientApp   # imported here: avoids a circular import
         self.u_entry.clear()
         self.p_entry.clear()
-        self._dashboard = RegisterPatientApp(self, username=username.capitalize())
+        self._dashboard = RegisterPatientApp(self, username=account["username"].capitalize(),
+                                             role=account["role"], doctor=account["doctor"])
         self._dashboard.show()
         self.hide()
 

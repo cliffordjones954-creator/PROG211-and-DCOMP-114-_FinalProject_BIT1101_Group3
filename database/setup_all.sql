@@ -13,4 +13,5 @@
 \i 05_functions_procedures.sql
 \i 06_triggers.sql
 \i 07_permissions.sql
+\i 11_roles.sql
 \echo 'AuraClinic database ready.'

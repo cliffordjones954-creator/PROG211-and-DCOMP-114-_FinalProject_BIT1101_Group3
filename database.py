@@ -116,7 +116,7 @@ class Database:
     # ── login ─────────────────────────────────────────────────────────────────
     def authenticate(self, username: str, password: str):
         """Returns {'username','role'} or None (uses fn_authenticate in PostgreSQL)."""
-        return self._one("SELECT username, role FROM fn_authenticate(%s, %s)",
+        return self._one("SELECT username, role, doctor FROM fn_authenticate(%s, %s)",
                          (username, password))
 
     # ── lookups ───────────────────────────────────────────────────────────────
