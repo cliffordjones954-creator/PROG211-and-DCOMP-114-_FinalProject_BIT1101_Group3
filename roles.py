@@ -22,7 +22,7 @@ class UsersPage(QWidget):
         super().__init__()
         self.app, self.db = app, get_db()
         lay = QVBoxLayout(self)
-        lay.addWidget(page_titlebar("Search patient icon.png", "USER ACCOUNTS",
+        lay.addWidget(page_titlebar("user icon.png", "USER ACCOUNTS",
                                     "Create and disable logins", "USERS"))
         row = QHBoxLayout()
         self.name, self.pwd = QLineEdit(), QLineEdit()
